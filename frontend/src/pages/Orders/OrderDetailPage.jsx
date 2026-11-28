@@ -6,6 +6,7 @@ import { orderApi } from '../../api/orderApi';
 import { getErrorMessage } from '../../api/authApi';
 import { useAuth } from '../../context/AuthContext';
 import AssignShipperModal from './AssignShipperModal';
+import DirectBadge from './DirectBadge';
 import OrderDetailView from './OrderDetailView';
 import OrderStatusPill from './OrderStatusPill';
 import '../Accounts/accounts.css';
@@ -47,6 +48,7 @@ export default function OrderDetailPage({ id }) {
         <div className="od-title">
           <h1>{order.code}</h1>
           <OrderStatusPill status={order.status} />
+          <DirectBadge order={order} />
         </div>
         {canAssign && (
           <div className="wh-actions">

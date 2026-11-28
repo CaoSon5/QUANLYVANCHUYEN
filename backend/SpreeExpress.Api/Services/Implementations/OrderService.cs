@@ -48,7 +48,22 @@ public class OrderService : IOrderService
             }).ToList();
     }
 
-    public decimal EstimateFee(decimal weightKg) => _fees.Calculate(weightKg);
+    // Đơn giao thẳng (cùng khu vực, không qua kho) được giảm 25% phí vận chuyển, làm tròn đến 100đ
+    private const decimal DirectDeliveryDiscount = 0.25m;
+
+    private decimal FeeFor(decimal weightKg, bool direct)
+    {
+        var fee = _fees.Calculate(weightKg);
+        return direct
+            ? Math.Round(fee * (1 - DirectDeliveryDiscount) / 100m, MidpointRounding.AwayFromZero) * 100m
+            : fee;
+    }
+
+    // Giao thẳng: kho lấy hàng trùng kho đích (người gửi và người nhận cùng một khu vực kho phụ trách)
+    private static bool IsDirectDelivery(Order o) =>
+        o.DestinationWarehouseId.HasValue && o.DestinationWarehouseId == o.PickupWarehouseId;
+
+    public decimal EstimateFee(decimal weightKg, bool direct = false) => FeeFor(weightKg, direct);
 
     // Địa chỉ nhận: mỗi kho địa phương đang hoạt động là một quận/huyện, gắn với kho vùng (tỉnh/thành) của nó
     public async Task<List<ReceiverAreaDto>> GetDestinationOptionsAsync()
@@ -85,6 +100,7 @@ public class OrderService : IOrderService
         };
         Apply(order, r);
         ApplyDestination(order, destLocal, destRegion);
+        order.ShippingFee = FeeFor(order.WeightKg, IsDirectDelivery(order));
 
         order.History.Add(new OrderStatusHistory
         {
@@ -112,6 +128,7 @@ public class OrderService : IOrderService
 
         Apply(order, r);
         ApplyDestination(order, destLocal, destRegion);
+        order.ShippingFee = FeeFor(order.WeightKg, IsDirectDelivery(order));
         order.UpdatedAt = DateTime.UtcNow;
 
         _orders.AddHistory(new OrderStatusHistory
@@ -349,6 +366,24 @@ public class OrderService : IOrderService
             ActorUserId = shipperId,
         });
 
+        // Cùng khu vực: không đưa về kho, shipper vừa lấy hàng giao luôn cho người nhận
+        if (IsDirectDelivery(order))
+        {
+            var now = DateTime.UtcNow;
+            order.Status = OrderStatus.OutForDelivery;
+            order.DeliveryShipperId = shipperId;
+            order.DeliveryAcceptedAt = now;
+            order.DispatchedAt = now;
+
+            _orders.AddHistory(new OrderStatusHistory
+            {
+                OrderId = order.Id,
+                Status = OrderStatus.OutForDelivery,
+                Note = "Đơn cùng khu vực nên giao thẳng đến người nhận, không qua kho",
+                ActorUserId = shipperId,
+            });
+        }
+
         await _orders.SaveAsync();
         return await LoadDtoAsync(order.Id, canModify: false);
     }
@@ -437,7 +472,11 @@ public class OrderService : IOrderService
         var received = request.ReceivedQuantity ?? expected;
         var note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
 
-        order.Status = OrderStatus.InWarehouse;
+        // Hàng giao thẳng thất bại được shipper mang về: nếu đã hết số lần giao lại thì chuyển sang chờ hoàn hàng
+        var exhausted = order.DeliveryAttempts >= _maxAttempts;
+        var newStatus = exhausted ? OrderStatus.Returning : OrderStatus.InWarehouse;
+
+        order.Status = newStatus;
         order.CurrentWarehouseId = staff.WarehouseId;
         order.ReceivedAt = DateTime.UtcNow;
         order.ReceivedQuantity = received;
@@ -445,12 +484,14 @@ public class OrderService : IOrderService
 
         var text = $"Đã nhập kho {order.PickupWarehouse?.Code}: nhận {received}/{expected} kiện";
         if (received != expected) text += " (lệch so với số kiện shipper đã lấy)";
+        if (order.DeliveryAttempts > 0) text += ". Đây là hàng giao thất bại được shipper mang về";
+        if (exhausted) text += ". Đã hết số lần giao lại, đơn chuyển sang chờ hoàn hàng về người bán";
         if (note is not null) text += $". Ghi chú: {note}";
 
         _orders.AddHistory(new OrderStatusHistory
         {
             OrderId = order.Id,
-            Status = OrderStatus.InWarehouse,
+            Status = newStatus,
             Note = text,
             ActorUserId = staffId,
         });
@@ -989,7 +1030,21 @@ public class OrderService : IOrderService
         order.UpdatedAt = DateTime.UtcNow;
 
         string text;
-        if (order.DeliveryAttempts >= _maxAttempts)
+        var historyStatus = (OrderStatus?)null;
+        if (IsDirectDelivery(order) && order.CurrentWarehouseId is null)
+        {
+            // Giao thẳng thất bại: hàng chưa từng vào kho nên shipper phải mang về, kho nhập lại (đếm kiện) rồi mới giao lại hoặc hoàn.
+            // Đơn về trạng thái "đã lấy hàng, chờ nhập kho" để hiện trong mục đơn đang về kho của nhân viên kho.
+            order.Status = OrderStatus.PickedUp;
+            order.DeliveryShipperId = null;
+            order.DeliveryAcceptedAt = null;
+            order.DispatchedAt = null;
+            historyStatus = OrderStatus.DeliveryFailed;   // vẫn ghi là "giao thất bại" để hiện đúng trong lịch sử của shipper
+
+            text = $"Giao thất bại lần {order.DeliveryAttempts}/{_maxAttempts}: {reasonText}. " +
+                   $"Shipper mang hàng về kho {order.PickupWarehouse?.Code}, chờ nhân viên kho nhập kho";
+        }
+        else if (order.DeliveryAttempts >= _maxAttempts)
         {
             order.Status = OrderStatus.Returning;
             text = $"Giao thất bại lần {order.DeliveryAttempts}/{_maxAttempts}: {reasonText}. Đã hết số lần giao lại, đơn chuyển sang chờ hoàn hàng về người bán";
@@ -1003,7 +1058,7 @@ public class OrderService : IOrderService
         if (note is not null) text += $". Ghi chú: {note}";
         if (photos.Count > 0) text += $". Kèm {photos.Count} ảnh";
 
-        AddHistoryWithPhotos(order, order.Status, text, shipperId, "failed", photos);
+        AddHistoryWithPhotos(order, historyStatus ?? order.Status, text, shipperId, "failed", photos);
         await _orders.SaveAsync();
         return await LoadDtoAsync(order.Id, canModify: false);
     }
@@ -1327,6 +1382,7 @@ public class OrderService : IOrderService
         ReturnConfirmedAt = o.ReturnConfirmedAt,
         BundleId = o.BundleId,
         BundleCode = o.Bundle?.Code,
+        IsDirect = IsDirectDelivery(o),
         ReceivedAt = o.ReceivedAt,
         ReceivedQuantity = o.ReceivedQuantity,
         CanModify = canModify,

@@ -166,6 +166,9 @@ public class OrderDto
     public Guid? BundleId { get; set; }
     public string? BundleCode { get; set; }
 
+    // Giao thẳng: người gửi và người nhận cùng khu vực kho phụ trách, shipper lấy hàng xong giao luôn, không qua kho
+    public bool IsDirect { get; set; }
+
     // Người bán còn sửa / hủy được không (chỉ khi chưa có shipper nhận)
     public bool CanModify { get; set; }
 

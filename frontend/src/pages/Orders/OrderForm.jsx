@@ -64,6 +64,9 @@ export default function OrderForm({ mode, order, onSaved, onCancel }) {
     if (d) setRegionId(d.regionId);
   }, [destinations, form.destinationWarehouseId, regionId]);
 
+  // Giao thẳng: kho lấy hàng trùng kho giao hàng (người gửi và người nhận cùng khu vực)
+  const isDirect = !!form.pickupWarehouseId && form.pickupWarehouseId === form.destinationWarehouseId;
+
   // Tính phí dự kiến theo cân nặng (đợi 0,4 giây sau khi ngừng gõ)
   useEffect(() => {
     const w = Number(form.weightKg);
@@ -72,10 +75,10 @@ export default function OrderForm({ mode, order, onSaved, onCancel }) {
       return undefined;
     }
     const t = setTimeout(() => {
-      orderApi.fee(w).then((r) => setFee(r.fee)).catch(() => setFee(null));
+      orderApi.fee(w, isDirect).then((r) => setFee(r.fee)).catch(() => setFee(null));
     }, 400);
     return () => clearTimeout(t);
-  }, [form.weightKg]);
+  }, [form.weightKg, isDirect]);
 
   // Giữ lại kho hiện tại của đơn trong danh sách dù kho đã ngừng hoạt động
   const options = [...warehouses];
@@ -277,6 +280,12 @@ export default function OrderForm({ mode, order, onSaved, onCancel }) {
           </div>
         </div>
       </div>
+
+      {isDirect && (
+        <div className="od-ok">
+          Đơn cùng khu vực: shipper lấy hàng xong sẽ giao thẳng cho người nhận, không qua kho. Phí vận chuyển được giảm 25%.
+        </div>
+      )}
 
       <div className="of-fee">
         <span>Phí vận chuyển dự kiến</span>

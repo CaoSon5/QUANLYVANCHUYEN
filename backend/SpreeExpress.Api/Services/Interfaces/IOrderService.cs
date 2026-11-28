@@ -7,7 +7,7 @@ public interface IOrderService
 {
     // Người bán
     Task<List<WarehouseOptionDto>> GetPickupWarehousesAsync();
-    decimal EstimateFee(decimal weightKg);
+    decimal EstimateFee(decimal weightKg, bool direct = false);
     Task<List<ReceiverAreaDto>> GetDestinationOptionsAsync();
     Task<OrderDto> CreateAsync(Guid sellerId, OrderRequest request);
     Task<OrderDto> UpdateAsync(Guid sellerId, Guid orderId, OrderRequest request);

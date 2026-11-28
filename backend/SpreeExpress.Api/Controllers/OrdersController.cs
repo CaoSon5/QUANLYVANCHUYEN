@@ -33,8 +33,8 @@ public class OrdersController : ControllerBase
 
     [Authorize(Roles = "Seller")]
     [HttpGet("fee")]
-    public ActionResult Fee([FromQuery] decimal weightKg) =>
-        Ok(new { fee = _orders.EstimateFee(weightKg) });
+    public ActionResult Fee([FromQuery] decimal weightKg, [FromQuery] bool direct = false) =>
+        Ok(new { fee = _orders.EstimateFee(weightKg, direct) });
 
     [Authorize(Roles = "Seller")]
     [HttpPost]
