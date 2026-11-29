@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { orderApi } from '../../api/orderApi';
 import { getErrorMessage } from '../../api/authApi';
 import { useAuth } from '../../context/AuthContext';
@@ -7,6 +7,10 @@ import './orders.css';
 
 const PHONE_REGEX = /^(0|\+84)\d{9}$/;
 const cleanPhone = (v) => v.replace(/\s/g, '');
+
+// "Kho trung tâm TPHCM" -> "TPHCM": người bán chỉ cần thấy tên tỉnh/thành, không cần chữ "Kho trung tâm"
+const OTHER_REGION = 'other';
+const regionLabel = (name = '') => name.replace(/^Kho\s+(trung tâm|vùng)\s+/i, '').trim() || name;
 
 // Form tạo / sửa yêu cầu lấy hàng (dùng chung). mode: 'create' | 'edit'
 export default function OrderForm({ mode, order, onSaved, onCancel }) {
@@ -20,8 +24,7 @@ export default function OrderForm({ mode, order, onSaved, onCancel }) {
     receiverName: order?.receiverName ?? '',
     receiverPhone: order?.receiverPhone ?? '',
     receiverAddress: order?.receiverAddress ?? '',
-    receiverDistrict: order?.receiverDistrict ?? '',
-    receiverProvince: order?.receiverProvince ?? '',
+    destinationWarehouseId: order?.destinationWarehouseId ?? '',
     itemDescription: order?.itemDescription ?? '',
     quantity: String(order?.quantity ?? 1),
     weightKg: String(order?.weightKg ?? 1),
@@ -31,6 +34,10 @@ export default function OrderForm({ mode, order, onSaved, onCancel }) {
     pickupWarehouseId: order?.pickupWarehouseId ?? '',
   });
   const [warehouses, setWarehouses] = useState([]);
+  const [destinations, setDestinations] = useState([]); // khu vực giao hàng (kho địa phương) kèm tỉnh/thành (kho vùng)
+  const [regionId, setRegionId] = useState('');
+  const [pickupRegionId, setPickupRegionId] = useState(''); // vùng của kho lấy hàng
+  const [destinationsLoaded, setDestinationsLoaded] = useState(false);
   const [fee, setFee] = useState(order?.shippingFee ?? null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -39,7 +46,26 @@ export default function OrderForm({ mode, order, onSaved, onCancel }) {
 
   useEffect(() => {
     orderApi.pickupWarehouses().then(setWarehouses).catch(() => {});
+    orderApi.destinations().then(setDestinations).catch(() => {}).finally(() => setDestinationsLoaded(true));
   }, []);
+
+  // Danh sách tỉnh/thành (không trùng) và khu vực giao hàng thuộc tỉnh đang chọn
+  const regions = useMemo(() => {
+    const map = new Map();
+    destinations.forEach((d) => { if (!map.has(d.regionId)) map.set(d.regionId, d.regionName); });
+    return [...map].map(([id, name]) => ({ id, name }));
+  }, [destinations]);
+  const districts = destinations.filter((d) => d.regionId === regionId);
+
+  // Khi sửa đơn: tự chọn lại tỉnh/thành của khu vực giao hàng đã lưu
+  useEffect(() => {
+    if (regionId || !form.destinationWarehouseId) return;
+    const d = destinations.find((x) => x.id === form.destinationWarehouseId);
+    if (d) setRegionId(d.regionId);
+  }, [destinations, form.destinationWarehouseId, regionId]);
+
+  // Giao thẳng: kho lấy hàng trùng kho giao hàng (người gửi và người nhận cùng khu vực)
+  const isDirect = !!form.pickupWarehouseId && form.pickupWarehouseId === form.destinationWarehouseId;
 
   // Tính phí dự kiến theo cân nặng (đợi 0,4 giây sau khi ngừng gõ)
   useEffect(() => {
@@ -49,10 +75,10 @@ export default function OrderForm({ mode, order, onSaved, onCancel }) {
       return undefined;
     }
     const t = setTimeout(() => {
-      orderApi.fee(w).then((r) => setFee(r.fee)).catch(() => setFee(null));
+      orderApi.fee(w, isDirect).then((r) => setFee(r.fee)).catch(() => setFee(null));
     }, 400);
     return () => clearTimeout(t);
-  }, [form.weightKg]);
+  }, [form.weightKg, isDirect]);
 
   // Giữ lại kho hiện tại của đơn trong danh sách dù kho đã ngừng hoạt động
   const options = [...warehouses];
@@ -60,14 +86,35 @@ export default function OrderForm({ mode, order, onSaved, onCancel }) {
     options.push({ id: order.pickupWarehouseId, code: order.pickupWarehouseCode, name: order.pickupWarehouseName });
   }
 
+  // Chọn kho lấy hàng theo 2 bước: vùng (tỉnh/thành) rồi kho thuộc vùng đó.
+  // Vùng của mỗi kho lấy từ danh sách khu vực giao hàng (cùng là kho địa phương gắn với kho vùng).
+  const regionByWarehouse = new Map(destinations.map((d) => [d.id, { id: d.regionId, name: d.regionName }]));
+  const regionOfWarehouse = (w) => regionByWarehouse.get(w.id)?.id ?? OTHER_REGION;
+  const pickupRegions = [];
+  options.forEach((w) => {
+    const id = regionOfWarehouse(w);
+    if (!pickupRegions.some((r) => r.id === id)) {
+      pickupRegions.push({ id, name: regionByWarehouse.get(w.id)?.name ?? 'Khác' });
+    }
+  });
+  pickupRegions.sort((a, b) => regionLabel(a.name).localeCompare(regionLabel(b.name), 'vi'));
+  const pickupOptions = options.filter((w) => regionOfWarehouse(w) === pickupRegionId);
+
+  // Tự chọn vùng: khi sửa đơn (theo kho đã lưu) hoặc khi chỉ có một vùng duy nhất
+  useEffect(() => {
+    if (!destinationsLoaded || pickupRegionId || options.length === 0) return;
+    const current = options.find((w) => w.id === form.pickupWarehouseId);
+    if (current) setPickupRegionId(regionOfWarehouse(current));
+    else if (pickupRegions.length === 1) setPickupRegionId(pickupRegions[0].id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [destinationsLoaded, options.length, pickupRegionId, form.pickupWarehouseId]);
+
   const validate = () => {
     const required = [
       ['senderName', 'Vui lòng nhập tên người gửi'],
       ['senderAddress', 'Vui lòng nhập địa chỉ lấy hàng'],
       ['receiverName', 'Vui lòng nhập tên người nhận'],
       ['receiverAddress', 'Vui lòng nhập địa chỉ người nhận'],
-      ['receiverDistrict', 'Vui lòng nhập quận/huyện người nhận'],
-      ['receiverProvince', 'Vui lòng nhập tỉnh/thành người nhận'],
       ['itemDescription', 'Vui lòng nhập nội dung hàng hóa'],
     ];
     for (const [field, msg] of required) if (!form[field].trim()) return msg;
@@ -81,6 +128,9 @@ export default function OrderForm({ mode, order, onSaved, onCancel }) {
     if (!(w >= 0.01 && w <= 1000)) return 'Cân nặng phải từ 0,01 đến 1000 kg';
     if (!(Number(form.declaredValue) >= 0)) return 'Giá trị hàng không hợp lệ';
     if (!(Number(form.codAmount) >= 0)) return 'Tiền thu hộ (COD) không hợp lệ';
+    if (!regionId) return 'Vui lòng chọn tỉnh/thành người nhận';
+    if (!form.destinationWarehouseId) return 'Vui lòng chọn khu vực giao hàng của người nhận';
+    if (!pickupRegionId) return 'Vui lòng chọn vùng lấy hàng';
     if (!form.pickupWarehouseId) return 'Vui lòng chọn kho lấy hàng';
     return '';
   };
@@ -100,8 +150,7 @@ export default function OrderForm({ mode, order, onSaved, onCancel }) {
         receiverName: form.receiverName.trim(),
         receiverPhone: cleanPhone(form.receiverPhone),
         receiverAddress: form.receiverAddress.trim(),
-        receiverDistrict: form.receiverDistrict.trim(),
-        receiverProvince: form.receiverProvince.trim(),
+        destinationWarehouseId: form.destinationWarehouseId,
         itemDescription: form.itemDescription.trim(),
         quantity: Number(form.quantity),
         weightKg: Number(form.weightKg),
@@ -133,14 +182,25 @@ export default function OrderForm({ mode, order, onSaved, onCancel }) {
           </div>
           <div className="full">
             <label className="form-label">Địa chỉ lấy hàng</label>
-            <input className="form-input" value={form.senderAddress} onChange={set('senderAddress')} placeholder="Số nhà, đường, phường/xã, quận/huyện, tỉnh/thành" />
+            <input className="form-input" value={form.senderAddress} onChange={set('senderAddress')} placeholder="Số nhà, đường, phường/xã, tỉnh/thành" />
           </div>
-          <div className="full">
-            <label className="form-label">Kho lấy hàng (kho phụ trách khu vực của bạn)</label>
-            <select className="form-input" value={form.pickupWarehouseId} onChange={set('pickupWarehouseId')}>
-              <option value="">— Chọn kho —</option>
-              {options.map((w) => <option key={w.id} value={w.id}>{w.code} - {w.name}</option>)}
+          <div>
+            <label className="form-label">Vùng lấy hàng</label>
+            <select
+              className="form-input" value={pickupRegionId}
+              onChange={(e) => { setPickupRegionId(e.target.value); setForm({ ...form, pickupWarehouseId: '' }); }}
+            >
+              <option value="">— Chọn vùng —</option>
+              {pickupRegions.map((r) => <option key={r.id} value={r.id}>{regionLabel(r.name)}</option>)}
             </select>
+          </div>
+          <div>
+            <label className="form-label">Kho lấy hàng (kho phụ trách khu vực của bạn)</label>
+            <select className="form-input" value={form.pickupWarehouseId} onChange={set('pickupWarehouseId')} disabled={!pickupRegionId}>
+              <option value="">— Chọn kho —</option>
+              {pickupOptions.map((w) => <option key={w.id} value={w.id}>{w.code} - {w.name}</option>)}
+            </select>
+            <div className="form-hint">Chọn vùng trước, rồi chọn kho gần địa chỉ lấy hàng của bạn nhất.</div>
             {options.length === 0 && <div className="form-hint">Hệ thống chưa có kho địa phương nào. Vui lòng liên hệ quản lý.</div>}
           </div>
         </div>
@@ -162,12 +222,26 @@ export default function OrderForm({ mode, order, onSaved, onCancel }) {
             <input className="form-input" value={form.receiverAddress} onChange={set('receiverAddress')} placeholder="Số nhà, đường, phường/xã" />
           </div>
           <div>
-            <label className="form-label">Quận / Huyện</label>
-            <input className="form-input" value={form.receiverDistrict} onChange={set('receiverDistrict')} placeholder="Quận 7" />
+            <label className="form-label">Tỉnh / Thành phố</label>
+            <select
+              className="form-input" value={regionId}
+              onChange={(e) => { setRegionId(e.target.value); setForm({ ...form, destinationWarehouseId: '' }); }}
+            >
+              <option value="">— Chọn tỉnh/thành —</option>
+              {regions.map((r) => <option key={r.id} value={r.id}>{regionLabel(r.name)}</option>)}
+            </select>
           </div>
           <div>
-            <label className="form-label">Tỉnh / Thành phố</label>
-            <input className="form-input" value={form.receiverProvince} onChange={set('receiverProvince')} placeholder="TP. Hồ Chí Minh" />
+            <label className="form-label">Khu vực giao hàng</label>
+            <select
+              className="form-input" value={form.destinationWarehouseId} onChange={set('destinationWarehouseId')}
+              disabled={!regionId}
+            >
+              <option value="">— Chọn khu vực —</option>
+              {districts.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
+            </select>
+            <div className="form-hint">Chọn khu vực gần địa chỉ người nhận nhất. Phường/xã và tên đường ghi ở ô địa chỉ giao hàng.</div>
+            {destinations.length === 0 && <div className="form-hint">Hệ thống chưa có khu vực nhận hàng nào. Vui lòng liên hệ quản lý.</div>}
           </div>
         </div>
       </div>
@@ -206,6 +280,12 @@ export default function OrderForm({ mode, order, onSaved, onCancel }) {
           </div>
         </div>
       </div>
+
+      {isDirect && (
+        <div className="od-ok">
+          Đơn cùng khu vực: shipper lấy hàng xong sẽ giao thẳng cho người nhận, không qua kho. Phí vận chuyển được giảm 25%.
+        </div>
+      )}
 
       <div className="of-fee">
         <span>Phí vận chuyển dự kiến</span>

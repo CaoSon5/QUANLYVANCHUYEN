@@ -1,4 +1,4 @@
-// Đặt vào: D:\spreeexpress\backend\SpreeExpress.Api\Services\Implementations\
+// Đặt vào: D:\spreeexpress_supabase\spreeexpress\backend\SpreeExpress.Api\Services\Implementations\
 using SpreeExpress.Api.DTOs;
 using SpreeExpress.Api.Entities;
 using SpreeExpress.Api.Helpers;
@@ -12,10 +12,13 @@ public class WarehouseService : IWarehouseService
     private readonly IWarehouseRepository _warehouses;
     private readonly IUserRepository _users;
 
-    public WarehouseService(IWarehouseRepository warehouses, IUserRepository users)
+    private readonly IOrderRepository _orders;
+
+    public WarehouseService(IWarehouseRepository warehouses, IUserRepository users, IOrderRepository orders)
     {
         _warehouses = warehouses;
         _users = users;
+        _orders = orders;
     }
 
     public async Task<PagedResult<WarehouseDto>> ListAsync(
@@ -56,12 +59,55 @@ public class WarehouseService : IWarehouseService
         }).ToList();
     }
 
+    // Bưu cục của nhân viên kho: chỉ thấy kho mình được gán, không bao giờ thấy kho khác
+    public async Task<MyWarehouseDto> GetMineAsync(Guid userId)
+    {
+        var user = await _users.GetByIdAsync(userId)
+                   ?? throw new AppException("Tài khoản không tồn tại", 401);
+        if (user.Role != UserRole.Warehouse || user.WarehouseId is null)
+            throw new AppException("Chỉ nhân viên kho đã được gán kho mới xem được bưu cục của mình", 403);
+
+        var warehouseId = user.WarehouseId.Value;
+        var detail = await GetDetailAsync(warehouseId);
+
+        var now = DateTime.UtcNow;
+        var startOfTodayUtc = now.AddHours(7).Date.AddHours(-7);
+        var stock = await _orders.GetWarehouseCountsAsync(warehouseId, startOfTodayUtc, now.AddHours(-48));
+        var activity = await _warehouses.GetActivityCountsAsync(warehouseId);
+        var loads = await _warehouses.GetShipperLoadsAsync(detail.Shippers.Select(s => s.Id));
+
+        return new MyWarehouseDto
+        {
+            Detail = detail,
+            ReceivedToday = stock.ReceivedToday,
+            DispatchedToday = stock.DispatchedToday,
+            ReturnsPending = stock.ReturnsPending,
+            BundlesOpen = activity.BundlesOpen,
+            BundlesSealed = activity.BundlesSealed,
+            BundlesReceived = activity.BundlesReceived,
+            TripsAtWarehouse = activity.TripsAtWarehouse,
+            TripsIncoming = activity.TripsIncoming,
+            ShipperLoads = loads.Select(l => new ShipperLoadDto
+            {
+                ShipperId = l.ShipperId,
+                PickupsPending = l.PickupsPending,
+                DeliveriesPending = l.DeliveriesPending,
+                OutForDelivery = l.OutForDelivery,
+            }).ToList(),
+        };
+    }
+
     public async Task<WarehouseDetailDto> GetDetailAsync(Guid id)
     {
         var warehouse = await _warehouses.GetDetailAsync(id)
                         ?? throw new AppException("Không tìm thấy kho", 404);
         var row = await _warehouses.GetRowAsync(id)
                   ?? throw new AppException("Không tìm thấy kho", 404);
+
+        // Tồn kho thật: đếm các đơn đang nằm trong kho này
+        var now = DateTime.UtcNow;
+        var startOfTodayUtc = now.AddHours(7).Date.AddHours(-7);
+        var stock = await _orders.GetWarehouseCountsAsync(id, startOfTodayUtc, now.AddHours(-48));
 
         return new WarehouseDetailDto
         {
@@ -77,7 +123,11 @@ public class WarehouseService : IWarehouseService
                 Name = c.Name,
                 IsActive = c.IsActive,
             }).ToList(),
-            StockCount = 0, // chưa có đơn hàng nên chưa có tồn kho
+            StockCount = stock.Inventory,
+            Incoming = stock.Incoming,
+            AwaitingDispatch = stock.AwaitingDispatch,
+            Stale48h = stock.Stale,
+            ReturnsPending = stock.ReturnsPending,
         };
     }
 

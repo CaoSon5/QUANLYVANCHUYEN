@@ -22,7 +22,158 @@ namespace SpreeExpress.Api.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.HasSequence("bundle_code_seq");
+
             modelBuilder.HasSequence("order_code_seq");
+
+            modelBuilder.HasSequence("remittance_code_seq");
+
+            modelBuilder.HasSequence("settlement_code_seq");
+
+            modelBuilder.HasSequence("trip_code_seq");
+
+            modelBuilder.Entity("SpreeExpress.Api.Entities.Bundle", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("CurrentWarehouseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("DestinationWarehouseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("LoadSeq")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("LoadedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("LoadedAtWarehouseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("OpenedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("OrderCount")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("OriginWarehouseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("SealedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<int>("TotalPieces")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal>("TotalWeightKg")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<Guid?>("TripId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("DestinationWarehouseId");
+
+                    b.HasIndex("LoadedAtWarehouseId");
+
+                    b.HasIndex("OriginWarehouseId");
+
+                    b.HasIndex("TripId");
+
+                    b.HasIndex("CurrentWarehouseId", "Status");
+
+                    b.ToTable("bundles", (string)null);
+                });
+
+            modelBuilder.Entity("SpreeExpress.Api.Entities.CodRemittance", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<string>("ConfirmNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<DateTime?>("ConfirmedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ConfirmedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("OrderCount")
+                        .HasColumnType("integer");
+
+                    b.Property<decimal?>("ReceivedAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<Guid>("ShipperId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<decimal>("TotalAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("ConfirmedById");
+
+                    b.HasIndex("ShipperId");
+
+                    b.HasIndex("Status", "CreatedAt");
+
+                    b.ToTable("cod_remittances", (string)null);
+                });
 
             modelBuilder.Entity("SpreeExpress.Api.Entities.Order", b =>
                 {
@@ -33,6 +184,9 @@ namespace SpreeExpress.Api.Migrations
                     b.Property<DateTime?>("AcceptedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("BundleId")
+                        .HasColumnType("uuid");
+
                     b.Property<string>("CancelReason")
                         .HasMaxLength(500)
                         .HasColumnType("character varying(500)");
@@ -41,22 +195,55 @@ namespace SpreeExpress.Api.Migrations
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<decimal?>("CodCollected")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<Guid?>("CodRemittanceId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
                     b.Property<string>("Code")
                         .IsRequired()
-                        .HasMaxLength(30)
-                        .HasColumnType("character varying(30)");
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CurrentWarehouseId")
+                        .HasColumnType("uuid");
 
                     b.Property<decimal>("DeclaredValue")
                         .HasPrecision(18, 2)
                         .HasColumnType("numeric(18,2)");
 
+                    b.Property<DateTime?>("DeliveredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DeliveryAcceptedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("DeliveryAttempts")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("DeliveryShipperId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("DestinationWarehouseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("DispatchedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("ItemDescription")
                         .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<string>("LastFailureReason")
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
 
                     b.Property<string>("Note")
                         .HasMaxLength(500)
@@ -79,6 +266,12 @@ namespace SpreeExpress.Api.Migrations
                         .HasColumnType("uuid");
 
                     b.Property<int>("Quantity")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ReceivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int?>("ReceivedQuantity")
                         .HasColumnType("integer");
 
                     b.Property<string>("ReceiverAddress")
@@ -106,6 +299,12 @@ namespace SpreeExpress.Api.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
+                    b.Property<DateTime?>("ReturnConfirmedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("ReturnedAt")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<Guid>("SellerId")
                         .HasColumnType("uuid");
 
@@ -123,6 +322,10 @@ namespace SpreeExpress.Api.Migrations
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
+
+                    b.Property<Guid?>("SettlementId")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
 
                     b.Property<decimal>("ShippingFee")
                         .HasPrecision(18, 2)
@@ -143,16 +346,66 @@ namespace SpreeExpress.Api.Migrations
 
                     b.HasKey("Id");
 
+                    b.HasIndex("BundleId");
+
+                    b.HasIndex("CodRemittanceId");
+
                     b.HasIndex("Code")
                         .IsUnique();
+
+                    b.HasIndex("DeliveryShipperId");
 
                     b.HasIndex("PickupShipperId");
 
                     b.HasIndex("SellerId");
 
+                    b.HasIndex("SettlementId");
+
+                    b.HasIndex("CurrentWarehouseId", "Status");
+
+                    b.HasIndex("DestinationWarehouseId", "Status");
+
                     b.HasIndex("PickupWarehouseId", "Status");
 
                     b.ToTable("orders", (string)null);
+                });
+
+            modelBuilder.Entity("SpreeExpress.Api.Entities.OrderPhoto", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("ContentType")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("character varying(50)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<byte[]>("Data")
+                        .IsRequired()
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("OrderId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("UploadedById")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrderId");
+
+                    b.HasIndex("UploadedById");
+
+                    b.ToTable("order_photos", (string)null);
                 });
 
             modelBuilder.Entity("SpreeExpress.Api.Entities.OrderStatusHistory", b =>
@@ -186,6 +439,267 @@ namespace SpreeExpress.Api.Migrations
                     b.HasIndex("OrderId");
 
                     b.ToTable("order_status_history", (string)null);
+                });
+
+            modelBuilder.Entity("SpreeExpress.Api.Entities.Settlement", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("GrossCod")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("NetAmount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<int>("OrderCount")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("PaidAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("PaidById")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("PaymentRef")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateOnly>("PeriodFrom")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("PeriodTo")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("SellerId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<decimal>("TotalAdjustments")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<decimal>("TotalShippingFee")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("PaidById");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("SellerId", "CreatedAt");
+
+                    b.ToTable("settlements", (string)null);
+                });
+
+            modelBuilder.Entity("SpreeExpress.Api.Entities.SettlementAdjustment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid>("SettlementId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SettlementId");
+
+                    b.ToTable("settlement_adjustments", (string)null);
+                });
+
+            modelBuilder.Entity("SpreeExpress.Api.Entities.Trip", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("CancelledAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<decimal>("CapacityKg")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<string>("Code")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<DateTime?>("CompletedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("CurrentWarehouseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("DriverId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid?>("NextWarehouseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("PickupWarehouseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime?>("StartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("VehiclePlate")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Code")
+                        .IsUnique();
+
+                    b.HasIndex("CreatedById");
+
+                    b.HasIndex("CurrentWarehouseId");
+
+                    b.HasIndex("NextWarehouseId");
+
+                    b.HasIndex("PickupWarehouseId");
+
+                    b.HasIndex("Status");
+
+                    b.HasIndex("DriverId", "Status");
+
+                    b.ToTable("trips", (string)null);
+                });
+
+            modelBuilder.Entity("SpreeExpress.Api.Entities.TripDiscrepancy", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("BundleCode")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
+
+                    b.Property<Guid?>("BundleId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Note")
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
+
+                    b.Property<Guid>("ReportedById")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TripId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ReportedById");
+
+                    b.HasIndex("TripId");
+
+                    b.HasIndex("WarehouseId");
+
+                    b.ToTable("trip_discrepancies", (string)null);
+                });
+
+            modelBuilder.Entity("SpreeExpress.Api.Entities.TripStop", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("ArrivedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("DepartedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("ReceiveFinishedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<int>("Seq")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid>("TripId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("WarehouseId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("WarehouseId");
+
+                    b.HasIndex("TripId", "Seq")
+                        .IsUnique();
+
+                    b.ToTable("trip_stops", (string)null);
                 });
 
             modelBuilder.Entity("SpreeExpress.Api.Entities.User", b =>
@@ -225,6 +739,14 @@ namespace SpreeExpress.Api.Migrations
 
                     b.Property<string>("Role")
                         .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<decimal?>("VehicleCapacityKg")
+                        .HasPrecision(12, 2)
+                        .HasColumnType("numeric(12,2)");
+
+                    b.Property<string>("VehiclePlate")
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
 
@@ -289,8 +811,100 @@ namespace SpreeExpress.Api.Migrations
                     b.ToTable("warehouses", (string)null);
                 });
 
+            modelBuilder.Entity("SpreeExpress.Api.Entities.Bundle", b =>
+                {
+                    b.HasOne("SpreeExpress.Api.Entities.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SpreeExpress.Api.Entities.Warehouse", "Current")
+                        .WithMany()
+                        .HasForeignKey("CurrentWarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SpreeExpress.Api.Entities.Warehouse", "Destination")
+                        .WithMany()
+                        .HasForeignKey("DestinationWarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SpreeExpress.Api.Entities.Warehouse", "LoadedAtWarehouse")
+                        .WithMany()
+                        .HasForeignKey("LoadedAtWarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SpreeExpress.Api.Entities.Warehouse", "Origin")
+                        .WithMany()
+                        .HasForeignKey("OriginWarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SpreeExpress.Api.Entities.Trip", "Trip")
+                        .WithMany("Bundles")
+                        .HasForeignKey("TripId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("Current");
+
+                    b.Navigation("Destination");
+
+                    b.Navigation("LoadedAtWarehouse");
+
+                    b.Navigation("Origin");
+
+                    b.Navigation("Trip");
+                });
+
+            modelBuilder.Entity("SpreeExpress.Api.Entities.CodRemittance", b =>
+                {
+                    b.HasOne("SpreeExpress.Api.Entities.User", "ConfirmedBy")
+                        .WithMany()
+                        .HasForeignKey("ConfirmedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("SpreeExpress.Api.Entities.User", "Shipper")
+                        .WithMany()
+                        .HasForeignKey("ShipperId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ConfirmedBy");
+
+                    b.Navigation("Shipper");
+                });
+
             modelBuilder.Entity("SpreeExpress.Api.Entities.Order", b =>
                 {
+                    b.HasOne("SpreeExpress.Api.Entities.Bundle", "Bundle")
+                        .WithMany("Orders")
+                        .HasForeignKey("BundleId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SpreeExpress.Api.Entities.CodRemittance", "CodRemittance")
+                        .WithMany("Orders")
+                        .HasForeignKey("CodRemittanceId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SpreeExpress.Api.Entities.Warehouse", "CurrentWarehouse")
+                        .WithMany()
+                        .HasForeignKey("CurrentWarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SpreeExpress.Api.Entities.User", "DeliveryShipper")
+                        .WithMany()
+                        .HasForeignKey("DeliveryShipperId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SpreeExpress.Api.Entities.Warehouse", "DestinationWarehouse")
+                        .WithMany()
+                        .HasForeignKey("DestinationWarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("SpreeExpress.Api.Entities.User", "PickupShipper")
                         .WithMany()
                         .HasForeignKey("PickupShipperId")
@@ -308,11 +922,46 @@ namespace SpreeExpress.Api.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("SpreeExpress.Api.Entities.Settlement", "Settlement")
+                        .WithMany("Orders")
+                        .HasForeignKey("SettlementId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Bundle");
+
+                    b.Navigation("CodRemittance");
+
+                    b.Navigation("CurrentWarehouse");
+
+                    b.Navigation("DeliveryShipper");
+
+                    b.Navigation("DestinationWarehouse");
+
                     b.Navigation("PickupShipper");
 
                     b.Navigation("PickupWarehouse");
 
                     b.Navigation("Seller");
+
+                    b.Navigation("Settlement");
+                });
+
+            modelBuilder.Entity("SpreeExpress.Api.Entities.OrderPhoto", b =>
+                {
+                    b.HasOne("SpreeExpress.Api.Entities.Order", "Order")
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SpreeExpress.Api.Entities.User", "UploadedBy")
+                        .WithMany()
+                        .HasForeignKey("UploadedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("Order");
+
+                    b.Navigation("UploadedBy");
                 });
 
             modelBuilder.Entity("SpreeExpress.Api.Entities.OrderStatusHistory", b =>
@@ -331,6 +980,129 @@ namespace SpreeExpress.Api.Migrations
                     b.Navigation("ActorUser");
 
                     b.Navigation("Order");
+                });
+
+            modelBuilder.Entity("SpreeExpress.Api.Entities.Settlement", b =>
+                {
+                    b.HasOne("SpreeExpress.Api.Entities.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("SpreeExpress.Api.Entities.User", "PaidBy")
+                        .WithMany()
+                        .HasForeignKey("PaidById")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("SpreeExpress.Api.Entities.User", "Seller")
+                        .WithMany()
+                        .HasForeignKey("SellerId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("PaidBy");
+
+                    b.Navigation("Seller");
+                });
+
+            modelBuilder.Entity("SpreeExpress.Api.Entities.SettlementAdjustment", b =>
+                {
+                    b.HasOne("SpreeExpress.Api.Entities.Settlement", "Settlement")
+                        .WithMany("Adjustments")
+                        .HasForeignKey("SettlementId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Settlement");
+                });
+
+            modelBuilder.Entity("SpreeExpress.Api.Entities.Trip", b =>
+                {
+                    b.HasOne("SpreeExpress.Api.Entities.User", "CreatedBy")
+                        .WithMany()
+                        .HasForeignKey("CreatedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SpreeExpress.Api.Entities.Warehouse", "Current")
+                        .WithMany()
+                        .HasForeignKey("CurrentWarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SpreeExpress.Api.Entities.User", "Driver")
+                        .WithMany()
+                        .HasForeignKey("DriverId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SpreeExpress.Api.Entities.Warehouse", "Next")
+                        .WithMany()
+                        .HasForeignKey("NextWarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SpreeExpress.Api.Entities.Warehouse", "Pickup")
+                        .WithMany()
+                        .HasForeignKey("PickupWarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("CreatedBy");
+
+                    b.Navigation("Current");
+
+                    b.Navigation("Driver");
+
+                    b.Navigation("Next");
+
+                    b.Navigation("Pickup");
+                });
+
+            modelBuilder.Entity("SpreeExpress.Api.Entities.TripDiscrepancy", b =>
+                {
+                    b.HasOne("SpreeExpress.Api.Entities.User", "ReportedBy")
+                        .WithMany()
+                        .HasForeignKey("ReportedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SpreeExpress.Api.Entities.Trip", "Trip")
+                        .WithMany("Discrepancies")
+                        .HasForeignKey("TripId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SpreeExpress.Api.Entities.Warehouse", "Warehouse")
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("ReportedBy");
+
+                    b.Navigation("Trip");
+
+                    b.Navigation("Warehouse");
+                });
+
+            modelBuilder.Entity("SpreeExpress.Api.Entities.TripStop", b =>
+                {
+                    b.HasOne("SpreeExpress.Api.Entities.Trip", "Trip")
+                        .WithMany("Stops")
+                        .HasForeignKey("TripId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("SpreeExpress.Api.Entities.Warehouse", "Warehouse")
+                        .WithMany()
+                        .HasForeignKey("WarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Trip");
+
+                    b.Navigation("Warehouse");
                 });
 
             modelBuilder.Entity("SpreeExpress.Api.Entities.User", b =>
@@ -353,9 +1125,35 @@ namespace SpreeExpress.Api.Migrations
                     b.Navigation("Parent");
                 });
 
+            modelBuilder.Entity("SpreeExpress.Api.Entities.Bundle", b =>
+                {
+                    b.Navigation("Orders");
+                });
+
+            modelBuilder.Entity("SpreeExpress.Api.Entities.CodRemittance", b =>
+                {
+                    b.Navigation("Orders");
+                });
+
             modelBuilder.Entity("SpreeExpress.Api.Entities.Order", b =>
                 {
                     b.Navigation("History");
+                });
+
+            modelBuilder.Entity("SpreeExpress.Api.Entities.Settlement", b =>
+                {
+                    b.Navigation("Adjustments");
+
+                    b.Navigation("Orders");
+                });
+
+            modelBuilder.Entity("SpreeExpress.Api.Entities.Trip", b =>
+                {
+                    b.Navigation("Bundles");
+
+                    b.Navigation("Discrepancies");
+
+                    b.Navigation("Stops");
                 });
 
             modelBuilder.Entity("SpreeExpress.Api.Entities.Warehouse", b =>
