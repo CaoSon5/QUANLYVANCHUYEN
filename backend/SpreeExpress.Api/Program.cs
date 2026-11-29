@@ -55,7 +55,8 @@ builder.Services.AddControllers().ConfigureApiBehaviorOptions(options =>
         return new BadRequestObjectResult(new { message });
     };
 });
-
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen();
 // ----- JWT -----
 var jwtKey = builder.Configuration["Jwt:Key"];
 if (string.IsNullOrWhiteSpace(jwtKey))
@@ -115,7 +116,8 @@ builder.Services.AddAuthorization();
 // ----- CORS cho frontend -----
 // Cấu hình nhiều địa chỉ cách nhau bằng dấu phẩy, ví dụ:
 // Cors__Origins=https://ten-ban.vercel.app,http://localhost:5173
-var allowedOrigins = (builder.Configuration["Cors:Origins"] ?? "http://localhost:5173")
+var allowedOrigins = (builder.Configuration["Cors:Origins"] ??
+    "http://localhost:5173,http://127.0.0.1:5173")
     .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 
 builder.Services.AddCors(options =>
@@ -127,7 +129,8 @@ builder.Services.AddCors(options =>
 });
 
 var app = builder.Build();
-
+app.UseSwagger();
+app.UseSwaggerUI();
 // Tự cập nhật database theo migration (cả local lẫn production)
 using (var scope = app.Services.CreateScope())
 {
