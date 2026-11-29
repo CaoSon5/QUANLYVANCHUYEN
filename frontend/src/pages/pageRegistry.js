@@ -1,4 +1,4 @@
-// Đặt vào: D:\spreeexpress_supabase\spreeexpress\frontend\src\pages\
+
 import AccountsPage from './Accounts/AccountsPage';
 import WarehousesPage from './Warehouses/WarehousesPage';
 import CreatePickupPage from './Orders/CreatePickupPage';
@@ -32,14 +32,14 @@ import ShippingRevenuePage from './Reports/ShippingRevenuePage';
 import FinanceReportPage from './Finance/FinanceReportPage';
 import OpsReportsPage from './Reports/OpsReportsPage';
 
-// Trang đã làm xong chức năng thật. Khóa dạng "<role>/<slug>".
+
+
 // Mục menu nào chưa có ở đây sẽ hiện trang khung (GenericPage).
 export const PAGES = {
   'admin/accounts': AccountsPage,
   'admin/warehouses': WarehousesPage,
   'seller/create-pickup': CreatePickupPage,
   'seller/my-orders': MyOrdersPage,
-  'seller/addresses': AddressBookPage,
   'seller/tracking': TrackingPage,
   'shipper/pending-pickup': PendingPickupPage,
   'shipper/confirm-pickup': ConfirmPickupPage,
