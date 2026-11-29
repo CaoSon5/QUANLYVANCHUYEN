@@ -163,7 +163,6 @@ export const ROLES = {
       { slug: 'my-orders', label: 'Đơn hàng của tôi', icon: Package },
       { slug: 'tracking', label: 'Tra cứu hành trình', icon: MapPin },
       { slug: 'settlements', label: 'Đối soát COD', icon: Wallet },
-      { slug: 'addresses', label: 'Sổ địa chỉ', icon: BookOpen },
     ],
     dashboard: {
       title: 'Xin chào!', greeting: true,

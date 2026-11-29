@@ -50,7 +50,8 @@ builder.Services.AddScoped<ITripRepository, TripRepository>();
 builder.Services.AddScoped<ITripService, TripService>();
 builder.Services.AddScoped<IBundleRepository, BundleRepository>();
 builder.Services.AddScoped<IBundleService, BundleService>();
-
+builder.Services.AddScoped<IAddressRepository, AddressRepository>();
+builder.Services.AddScoped<IAddressService, AddressService>();
 // ----- Controllers: lỗi validate trả về { message } -----
 builder.Services.AddControllers().ConfigureApiBehaviorOptions(options =>
 {

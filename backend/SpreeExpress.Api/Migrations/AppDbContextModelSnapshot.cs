@@ -441,6 +441,68 @@ namespace SpreeExpress.Api.Migrations
                     b.ToTable("order_status_history", (string)null);
                 });
 
+            modelBuilder.Entity("SpreeExpress.Api.Entities.SavedAddress", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Address")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
+
+                    b.Property<string>("ContactName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("District")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Label")
+                        .HasMaxLength(60)
+                        .HasColumnType("character varying(60)");
+
+                    b.Property<string>("Phone")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<Guid?>("PickupWarehouseId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Province")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("PickupWarehouseId");
+
+                    b.HasIndex("UserId", "Kind");
+
+                    b.ToTable("saved_addresses", (string)null);
+                });
+
             modelBuilder.Entity("SpreeExpress.Api.Entities.Settlement", b =>
                 {
                     b.Property<Guid>("Id")
@@ -980,6 +1042,24 @@ namespace SpreeExpress.Api.Migrations
                     b.Navigation("ActorUser");
 
                     b.Navigation("Order");
+                });
+
+            modelBuilder.Entity("SpreeExpress.Api.Entities.SavedAddress", b =>
+                {
+                    b.HasOne("SpreeExpress.Api.Entities.Warehouse", "PickupWarehouse")
+                        .WithMany()
+                        .HasForeignKey("PickupWarehouseId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("SpreeExpress.Api.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("PickupWarehouse");
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("SpreeExpress.Api.Entities.Settlement", b =>

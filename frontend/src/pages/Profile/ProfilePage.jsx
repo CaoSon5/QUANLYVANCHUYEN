@@ -6,6 +6,7 @@ import { useAuth } from '../../context/AuthContext';
 import { authApi, getErrorMessage } from '../../api/authApi';
 import { ROLES } from '../../config/roles';
 import { formatDateTime } from '../../utils/format';
+import PickupAddressSection from '../Addresses/PickupAddressSection';
 import './profile.css';
 
 // Vai trò được gán vào một kho
@@ -157,6 +158,8 @@ export default function ProfilePage() {
           )}
         </div>
       </div>
+
+      {role === 'seller' && <PickupAddressSection />}
 
       {confirming && (
         <Modal title="Xác nhận thay đổi hồ sơ" onClose={() => !saving && setConfirming(false)}>

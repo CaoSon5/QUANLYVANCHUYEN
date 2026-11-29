@@ -14,6 +14,7 @@ public class AppDbContext : DbContext
     public DbSet<OrderStatusHistory> OrderStatusHistory => Set<OrderStatusHistory>();
     public DbSet<OrderPhoto> OrderPhotos => Set<OrderPhoto>();
     public DbSet<Bundle> Bundles => Set<Bundle>();
+    public DbSet<SavedAddress> SavedAddresses => Set<SavedAddress>();
     public DbSet<Trip> Trips => Set<Trip>();
     public DbSet<TripStop> TripStops => Set<TripStop>();
     public DbSet<TripDiscrepancy> TripDiscrepancies => Set<TripDiscrepancy>();

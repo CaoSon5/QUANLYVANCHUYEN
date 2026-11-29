@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { addressApi } from '../../api/addressApi';
 import { orderApi } from '../../api/orderApi';
 import { getErrorMessage } from '../../api/authApi';
 import { useAuth } from '../../context/AuthContext';
@@ -11,6 +13,26 @@ const cleanPhone = (v) => v.replace(/\s/g, '');
 // "Kho trung tâm TPHCM" -> "TPHCM": người bán chỉ cần thấy tên tỉnh/thành, không cần chữ "Kho trung tâm"
 const OTHER_REGION = 'other';
 const regionLabel = (name = '') => name.replace(/^Kho\s+(trung tâm|vùng)\s+/i, '').trim() || name;
+
+// Chuẩn hóa số điện thoại để so sánh: bỏ khoảng trắng, +84 thành 0
+const normPhone = (v) => {
+  const c = v.replace(/[\s.\-()]/g, '');
+  return c.startsWith('+84') ? `0${c.slice(3)}` : c;
+};
+const sameText = (a = '', b = '') => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+// Địa chỉ này đã có trong sổ chưa (cùng số điện thoại và cùng địa chỉ)
+const inBook = (list, phone, address) =>
+  list.some((a) => normPhone(a.phone) === normPhone(phone) && sameText(a.address, address));
+
+// Điền thông tin người gửi và kho lấy hàng từ một địa chỉ lấy hàng trong sổ
+const applyPickup = (form, a) => ({
+  ...form,
+  senderName: a.contactName,
+  senderPhone: a.phone,
+  senderAddress: a.address,
+  pickupWarehouseId: a.pickupWarehouseActive ? a.pickupWarehouseId : form.pickupWarehouseId,
+});
 
 // Form tạo / sửa yêu cầu lấy hàng (dùng chung). mode: 'create' | 'edit'
 export default function OrderForm({ mode, order, onSaved, onCancel }) {
@@ -38,6 +60,8 @@ export default function OrderForm({ mode, order, onSaved, onCancel }) {
   const [regionId, setRegionId] = useState('');
   const [pickupRegionId, setPickupRegionId] = useState(''); // vùng của kho lấy hàng
   const [destinationsLoaded, setDestinationsLoaded] = useState(false);
+  const [book, setBook] = useState({ pickup: [] }); // địa chỉ lấy hàng trong hồ sơ người bán
+  const [saveSender, setSaveSender] = useState(false);
   const [fee, setFee] = useState(order?.shippingFee ?? null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -48,6 +72,20 @@ export default function OrderForm({ mode, order, onSaved, onCancel }) {
     orderApi.pickupWarehouses().then(setWarehouses).catch(() => {});
     orderApi.destinations().then(setDestinations).catch(() => {}).finally(() => setDestinationsLoaded(true));
   }, []);
+
+  // Tạo đơn mới: nạp sổ địa chỉ, tự điền địa chỉ lấy hàng mặc định nếu form còn trống
+  useEffect(() => {
+    if (isEdit) return;
+    addressApi
+      .list()
+      .then((list) => {
+        const pickup = list.filter((a) => a.kind === 'pickup');
+        setBook({ pickup });
+        const def = pickup.find((a) => a.isDefault && a.pickupWarehouseActive);
+        if (def) setForm((f) => (f.senderAddress ? f : applyPickup(f, def)));
+      })
+      .catch(() => {});
+  }, [isEdit]);
 
   // Danh sách tỉnh/thành (không trùng) và khu vực giao hàng thuộc tỉnh đang chọn
   const regions = useMemo(() => {
@@ -109,6 +147,18 @@ export default function OrderForm({ mode, order, onSaved, onCancel }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [destinationsLoaded, options.length, pickupRegionId, form.pickupWarehouseId]);
 
+  // Địa chỉ đang nhập đã có trong sổ thì không cần hỏi lưu nữa
+  const senderKnown = inBook(book.pickup, form.senderPhone, form.senderAddress);
+
+  // Chọn địa chỉ lấy hàng từ sổ: điền thông tin và chọn luôn vùng của kho
+  const pickFromBook = (a) => {
+    setForm((f) => applyPickup(f, a));
+    if (a.pickupWarehouseActive) {
+      const r = regionByWarehouse.get(a.pickupWarehouseId);
+      setPickupRegionId(r?.id ?? OTHER_REGION);
+    }
+  };
+
   const validate = () => {
     const required = [
       ['senderName', 'Vui lòng nhập tên người gửi'],
@@ -160,6 +210,16 @@ export default function OrderForm({ mode, order, onSaved, onCancel }) {
         pickupWarehouseId: form.pickupWarehouseId,
       };
       const saved = isEdit ? await orderApi.update(order.id, body) : await orderApi.create(body);
+
+      // Lưu địa chỉ vào sổ nếu người bán đã tick. Lỗi ở bước này không làm hỏng đơn vừa tạo.
+      if (!isEdit) {
+        const jobs = [];
+        if (saveSender && !senderKnown) {
+          jobs.push(addressApi.create({ kind: 'pickup', contactName: body.senderName, phone: body.senderPhone, address: body.senderAddress, pickupWarehouseId: body.pickupWarehouseId }));
+        }
+        await Promise.allSettled(jobs);
+      }
+
       onSaved(saved);
     } catch (err) {
       setError(getErrorMessage(err));
@@ -171,6 +231,18 @@ export default function OrderForm({ mode, order, onSaved, onCancel }) {
     <form onSubmit={handleSubmit} className="card">
       <div className="of-section" style={{ marginTop: 0 }}>
         <h3>Người gửi (nơi lấy hàng)</h3>
+        {!isEdit && book.pickup.length > 0 && (
+          <div style={{ marginBottom: 14 }}>
+            <label className="form-label">Chọn địa chỉ lấy hàng đã lưu</label>
+            <select
+              className="form-input" value=""
+              onChange={(e) => { const a = book.pickup.find((x) => x.id === e.target.value); if (a) pickFromBook(a); }}
+            >
+              <option value="">— Chọn địa chỉ đã lưu —</option>
+              {book.pickup.map((a) => <option key={a.id} value={a.id}>{a.label || a.contactName} · {a.address}</option>)}
+            </select>
+          </div>
+        )}
         <div className="of-grid">
           <div>
             <label className="form-label">Họ tên người gửi</label>
@@ -203,6 +275,12 @@ export default function OrderForm({ mode, order, onSaved, onCancel }) {
             <div className="form-hint">Chọn vùng trước, rồi chọn kho gần địa chỉ lấy hàng của bạn nhất.</div>
             {options.length === 0 && <div className="form-hint">Hệ thống chưa có kho địa phương nào. Vui lòng liên hệ quản lý.</div>}
           </div>
+          {!isEdit && form.senderAddress.trim() && !senderKnown && (
+            <label className="full" style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
+              <input type="checkbox" checked={saveSender} onChange={(e) => setSaveSender(e.target.checked)} />
+              Lưu địa chỉ lấy hàng này vào hồ sơ
+            </label>
+          )}
         </div>
       </div>
 
@@ -284,6 +362,12 @@ export default function OrderForm({ mode, order, onSaved, onCancel }) {
       {isDirect && (
         <div className="od-ok">
           Đơn cùng khu vực: shipper lấy hàng xong sẽ giao thẳng cho người nhận, không qua kho. Phí vận chuyển được giảm 25%.
+        </div>
+      )}
+
+      {!isEdit && (
+        <div className="form-hint" style={{ marginBottom: 12 }}>
+          Quản lý địa chỉ lấy hàng trong <Link to="/seller/profile" style={{ color: 'var(--primary)' }}>Hồ sơ của tôi</Link>.
         </div>
       )}
 

@@ -39,6 +39,7 @@ export const PAGES = {
   'admin/warehouses': WarehousesPage,
   'seller/create-pickup': CreatePickupPage,
   'seller/my-orders': MyOrdersPage,
+  'seller/addresses': AddressBookPage,
   'seller/tracking': TrackingPage,
   'shipper/pending-pickup': PendingPickupPage,
   'shipper/confirm-pickup': ConfirmPickupPage,
