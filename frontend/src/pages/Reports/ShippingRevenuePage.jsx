@@ -4,6 +4,7 @@ import PageHeader from '../../components/common/PageHeader';
 import StatCard from '../../components/common/StatCard';
 import { reportApi } from '../../api/reportApi';
 import { getErrorMessage } from '../../api/authApi';
+import { downloadReportExcel, excelErrorMessage } from '../../utils/excel';
 import { formatDateOnly, formatShortMoney, formatVnd } from '../../utils/format';
 import RevenueBars from './RevenueBars';
 import '../Accounts/accounts.css';
@@ -69,21 +70,35 @@ export default function ShippingRevenuePage() {
   const thisYear = new Date().getFullYear();
   const years = Array.from({ length: 10 }, (_, i) => String(thisYear - i));
 
-  const exportCsv = () => {
+  const [exporting, setExporting] = useState(false);
+
+  const exportExcel = async () => {
     if (!data) return;
-    const rows = [
-      ['Kỳ', 'Số đơn giao thành công', 'Doanh thu phí vận chuyển (đ)', 'COD đã thu (đ)'],
-      ...data.buckets.map((b) => [b.label, b.orderCount, b.revenue, b.codCollected]),
-      ['Tổng', data.totalOrders, data.totalRevenue, data.totalCod],
-    ];
-    // BOM giúp Excel đọc đúng tiếng Việt
-    const csv = `\uFEFF${rows.map((r) => r.join(',')).join('\r\n')}`;
-    const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = `doanh-thu-phi-${granularity}-${data.from}-${data.to}.csv`;
-    link.click();
-    URL.revokeObjectURL(url);
+    setExporting(true);
+    setError('');
+    try {
+      const unit = GRANULARITIES.find((g) => g.key === granularity)?.label.toLowerCase() ?? '';
+      await downloadReportExcel(`doanh-thu-phi-${granularity}-${data.from}-${data.to}.xlsx`, {
+        title: 'BÁO CÁO DOANH THU PHÍ VẬN CHUYỂN',
+        subtitle: `Từ ${formatDateOnly(data.from)} đến ${formatDateOnly(data.to)} (${unit}). Chỉ tính các đơn giao thành công.`,
+        sheets: [{
+          name: 'Doanh thu',
+          columns: [
+            { header: 'Kỳ', key: 'label', width: 16 },
+            { header: 'Số đơn giao thành công', key: 'orders', width: 24, format: 'int' },
+            { header: 'Doanh thu phí vận chuyển', key: 'revenue', width: 26, format: 'money' },
+            { header: 'COD đã thu', key: 'cod', width: 22, format: 'money' },
+          ],
+          rows: data.buckets.map((b) => ({ label: b.label, orders: b.orderCount, revenue: b.revenue, cod: b.codCollected })),
+          total: { label: 'Tổng cộng', orders: data.totalOrders, revenue: data.totalRevenue, cod: data.totalCod },
+          notes: ['Doanh thu = tổng phí vận chuyển của các đơn giao thành công, tính theo ngày giao (giờ Việt Nam).'],
+        }],
+      });
+    } catch (err) {
+      setError(excelErrorMessage(err));
+    } finally {
+      setExporting(false);
+    }
   };
 
   const change = data?.changePercent;
@@ -132,7 +147,7 @@ export default function ShippingRevenuePage() {
             )}
           </div>
 
-          <button className="btn" style={{ marginLeft: 'auto' }} disabled={!data} onClick={exportCsv}>Xuất file Excel</button>
+          <button className="btn" style={{ marginLeft: 'auto' }} disabled={!data || exporting} onClick={exportExcel}>{exporting ? 'Đang xuất...' : 'Xuất file Excel'}</button>
         </div>
         {error && <div className="acc-banner">{error}</div>}
       </div>

@@ -17,7 +17,7 @@ namespace SpreeExpress.Api.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.12")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 63);
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
@@ -608,6 +608,38 @@ namespace SpreeExpress.Api.Migrations
                     b.ToTable("settlement_adjustments", (string)null);
                 });
 
+            modelBuilder.Entity("SpreeExpress.Api.Entities.ShipperLocation", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<double?>("AccuracyMeters")
+                        .HasColumnType("double precision");
+
+                    b.Property<bool>("IsSimulated")
+                        .HasColumnType("boolean");
+
+                    b.Property<double>("Latitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<double>("Longitude")
+                        .HasColumnType("double precision");
+
+                    b.Property<Guid>("ShipperId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ShipperId")
+                        .IsUnique();
+
+                    b.ToTable("shipper_locations", (string)null);
+                });
+
             modelBuilder.Entity("SpreeExpress.Api.Entities.Trip", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1096,6 +1128,17 @@ namespace SpreeExpress.Api.Migrations
                         .IsRequired();
 
                     b.Navigation("Settlement");
+                });
+
+            modelBuilder.Entity("SpreeExpress.Api.Entities.ShipperLocation", b =>
+                {
+                    b.HasOne("SpreeExpress.Api.Entities.User", "Shipper")
+                        .WithMany()
+                        .HasForeignKey("ShipperId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Shipper");
                 });
 
             modelBuilder.Entity("SpreeExpress.Api.Entities.Trip", b =>

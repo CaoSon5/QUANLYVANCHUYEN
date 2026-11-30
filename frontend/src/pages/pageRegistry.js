@@ -31,11 +31,16 @@ import MySettlementsPage from './Finance/MySettlementsPage';
 import ShippingRevenuePage from './Reports/ShippingRevenuePage';
 import FinanceReportPage from './Finance/FinanceReportPage';
 import OpsReportsPage from './Reports/OpsReportsPage';
+import ShipperMapPage from './Tracking/ShipperMapPage';
+import ShareLocationPage from './Tracking/ShareLocationPage';
 
 
 
 // Mục menu nào chưa có ở đây sẽ hiện trang khung (GenericPage).
 export const PAGES = {
+  'admin/shipper-map': ShipperMapPage,
+  'dispatcher/shipper-map': ShipperMapPage,
+  'shipper/share-location': ShareLocationPage,
   'admin/accounts': AccountsPage,
   'admin/warehouses': WarehousesPage,
   'seller/create-pickup': CreatePickupPage,

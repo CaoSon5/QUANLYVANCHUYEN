@@ -21,6 +21,7 @@ public class AppDbContext : DbContext
     public DbSet<CodRemittance> CodRemittances => Set<CodRemittance>();
     public DbSet<Settlement> Settlements => Set<Settlement>();
     public DbSet<SettlementAdjustment> SettlementAdjustments => Set<SettlementAdjustment>();
+    public DbSet<ShipperLocation> ShipperLocations => Set<ShipperLocation>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

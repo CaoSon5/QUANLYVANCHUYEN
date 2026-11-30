@@ -1,8 +1,9 @@
 // Đặt vào: D:\spreeexpress_supabase\spreeexpress\frontend\src\pages\Reports\
+import { useState } from 'react';
 import StatCard from '../../components/common/StatCard';
 import { reportApi } from '../../api/reportApi';
 import { FAILURE_REASONS, ORDER_STATUS } from '../../config/orderStatus';
-import { downloadCsv } from '../../utils/csv';
+import { downloadReportExcel, excelErrorMessage } from '../../utils/excel';
 import { formatDateOnly } from '../../utils/format';
 import OrderStatusPill from '../Orders/OrderStatusPill';
 import useReport from './useReport';
@@ -18,27 +19,68 @@ export default function OrderStatusReport({ range }) {
     [range.from, range.to],
   );
 
-  const exportCsv = () => {
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
+
+  const exportExcel = async () => {
     if (!data) return;
-    downloadCsv(`bao-cao-don-hang-${data.from}-${data.to}.csv`, [
-      ['Trạng thái', 'Số đơn', 'Tỉ lệ (%)'],
-      ...data.statuses.map((s) => [ORDER_STATUS[s.status]?.label ?? s.status, s.count, s.percent]),
-      ['Tổng', data.totalOrders, 100],
-      [],
-      ['Chỉ số giao hàng', 'Giá trị'],
-      ['Số đơn đã có kết quả giao', data.outcome.attempted],
-      ['Tỉ lệ giao thành công (%)', data.outcome.successRate ?? ''],
-      ['Tỉ lệ giao thất bại, chờ giao lại (%)', data.outcome.failedRate ?? ''],
-      ['Tỉ lệ hoàn hàng (%)', data.outcome.returnRate ?? ''],
-      ['Giao thành công ngay lần đầu (%)', data.outcome.firstTryRate ?? ''],
-    ]);
+    setExporting(true);
+    setExportError('');
+    try {
+      const o = data.outcome;
+      await downloadReportExcel(`bao-cao-don-hang-${data.from}-${data.to}.xlsx`, {
+        title: 'BÁO CÁO ĐƠN HÀNG THEO TRẠNG THÁI',
+        subtitle: `Các đơn được tạo từ ${formatDateOnly(data.from)} đến ${formatDateOnly(data.to)}, theo trạng thái hiện tại`,
+        sheets: [
+          {
+            name: 'Đơn theo trạng thái',
+            columns: [
+              { header: 'Trạng thái', key: 'status', width: 30 },
+              { header: 'Số đơn', key: 'count', width: 14, format: 'int' },
+              { header: 'Tỉ lệ', key: 'percent', width: 14, format: 'percent' },
+            ],
+            rows: data.statuses.map((s) => ({ status: ORDER_STATUS[s.status]?.label ?? s.status, count: s.count, percent: s.percent })),
+            total: { status: 'Tổng', count: data.totalOrders, percent: 100 },
+          },
+          {
+            name: 'Chỉ số giao hàng',
+            title: 'CHỈ SỐ GIAO HÀNG',
+            columns: [
+              { header: 'Chỉ số', key: 'label', width: 44 },
+              { header: 'Giá trị', key: 'value', width: 16 },
+            ],
+            rows: [
+              { label: 'Số đơn đã có kết quả giao', value: o.attempted, _formats: { value: 'int' } },
+              { label: 'Tỉ lệ giao thành công', value: o.successRate ?? '', _formats: { value: 'percent' } },
+              { label: 'Tỉ lệ giao thất bại, chờ giao lại', value: o.failedRate ?? '', _formats: { value: 'percent' } },
+              { label: 'Tỉ lệ hoàn hàng', value: o.returnRate ?? '', _formats: { value: 'percent' } },
+              { label: 'Giao thành công ngay lần đầu', value: o.firstTryRate ?? '', _formats: { value: 'percent' } },
+            ],
+            notes: ['Tỉ lệ giao được tính trên các đơn đã có kết quả giao (giao thành công, giao thất bại, chờ hoàn, đã hoàn). Đơn đang vận chuyển hoặc đã hủy chưa có kết quả nên không tính.'],
+          },
+          {
+            name: 'Lý do thất bại',
+            title: 'LÝ DO GIAO THẤT BẠI',
+            columns: [
+              { header: 'Lý do', key: 'reason', width: 44 },
+              { header: 'Số đơn', key: 'count', width: 14, format: 'int' },
+            ],
+            rows: data.failureReasons.map((r) => ({ reason: FAILURE_REASONS[r.reason] ?? r.reason, count: r.count })),
+          },
+        ],
+      });
+    } catch (err) {
+      setExportError(excelErrorMessage(err));
+    } finally {
+      setExporting(false);
+    }
   };
 
   const o = data?.outcome;
 
   return (
     <>
-      {error && <div className="acc-banner">{error}</div>}
+      {(error || exportError) && <div className="acc-banner">{error || exportError}</div>}
 
       <div className="grid grid-4 section">
         <StatCard index={0} label="Đơn tạo trong kỳ" value={data ? data.totalOrders : '—'} />
@@ -55,7 +97,7 @@ export default function OrderStatusReport({ range }) {
               {data ? `Các đơn được tạo từ ${formatDateOnly(data.from)} đến ${formatDateOnly(data.to)}, theo trạng thái hiện tại` : 'Đang tải...'}
             </div>
           </div>
-          <button className="btn" disabled={!data} onClick={exportCsv}>Xuất file Excel</button>
+          <button className="btn" disabled={!data || exporting} onClick={exportExcel}>{exporting ? 'Đang xuất...' : 'Xuất file Excel'}</button>
         </div>
 
         <div className="acc-scroll">

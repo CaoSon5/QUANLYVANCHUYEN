@@ -1,7 +1,8 @@
 // Đặt vào: D:\spreeexpress_supabase\spreeexpress\frontend\src\pages\Reports\
+import { useState } from 'react';
 import StatCard from '../../components/common/StatCard';
 import { reportApi } from '../../api/reportApi';
-import { downloadCsv } from '../../utils/csv';
+import { downloadReportExcel, excelErrorMessage } from '../../utils/excel';
 import { formatDateTime } from '../../utils/format';
 import useReport from './useReport';
 import '../Accounts/accounts.css';
@@ -11,17 +12,60 @@ import './reports.css';
 export default function InventoryReport() {
   const { data, loading, error, reload } = useReport(() => reportApi.inventory(), []);
 
-  const exportCsv = () => {
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
+
+  const exportExcel = async () => {
     if (!data) return;
-    downloadCsv('bao-cao-ton-kho.csv', [
-      ['Mã kho', 'Tên kho', 'Loại', 'Đang về kho', 'Đã nhập kho', 'Đã gộp bao', 'Chờ xuất', 'Chờ giao lại', 'Chờ hoàn', 'Tổng đơn', 'Tổng kiện', 'Quá 48 giờ', 'Giờ lưu trung bình'],
-      ...data.warehouses.map((w) => [w.code, w.name, w.type === 'regional' ? 'Kho vùng' : 'Kho địa phương', w.incoming, w.inStock, w.bundled, w.awaitingDispatch, w.retry, w.returning, w.totalOrders, w.pieces, w.stale48h, w.averageStorageHours ?? '']),
-    ]);
+    setExporting(true);
+    setExportError('');
+    try {
+      const sum = (key) => data.warehouses.reduce((a, w) => a + (w[key] ?? 0), 0);
+      await downloadReportExcel('bao-cao-ton-kho.xlsx', {
+        title: 'BÁO CÁO TỒN KHO',
+        subtitle: `Số liệu tại thời điểm ${formatDateTime(data.generatedAt)}`,
+        sheets: [{
+          name: 'Tồn kho theo kho',
+          columns: [
+            { header: 'Mã kho', key: 'code', width: 12 },
+            { header: 'Tên kho', key: 'name', width: 30 },
+            { header: 'Loại', key: 'type', width: 16 },
+            { header: 'Đang về kho', key: 'incoming', width: 14, format: 'int' },
+            { header: 'Đã nhập kho', key: 'inStock', width: 14, format: 'int' },
+            { header: 'Đã gộp bao', key: 'bundled', width: 14, format: 'int' },
+            { header: 'Chờ xuất', key: 'awaiting', width: 12, format: 'int' },
+            { header: 'Chờ giao lại', key: 'retry', width: 14, format: 'int' },
+            { header: 'Chờ hoàn', key: 'returning', width: 12, format: 'int' },
+            { header: 'Tổng đơn', key: 'total', width: 12, format: 'int' },
+            { header: 'Tổng kiện', key: 'pieces', width: 12, format: 'int' },
+            { header: 'Quá 48 giờ', key: 'stale', width: 12, format: 'int' },
+            { header: 'Giờ lưu trung bình', key: 'hours', width: 18, format: 'decimal' },
+          ],
+          rows: data.warehouses.map((w) => ({
+            code: w.code, name: w.isActive ? w.name : `${w.name} (đã ngừng)`,
+            type: w.type === 'regional' ? 'Kho vùng' : 'Kho địa phương',
+            incoming: w.incoming, inStock: w.inStock, bundled: w.bundled, awaiting: w.awaitingDispatch,
+            retry: w.retry, returning: w.returning, total: w.totalOrders, pieces: w.pieces,
+            stale: w.stale48h, hours: w.averageStorageHours ?? '',
+          })),
+          total: data.warehouses.length > 0 ? {
+            code: 'Tổng cộng', incoming: sum('incoming'), inStock: sum('inStock'), bundled: sum('bundled'),
+            awaiting: sum('awaitingDispatch'), retry: sum('retry'), returning: sum('returning'),
+            total: sum('totalOrders'), pieces: sum('pieces'), stale: sum('stale48h'),
+          } : null,
+          notes: ['"Đang về kho" là đơn shipper đã lấy hàng nhưng kho chưa nhập. "Quá 48 giờ" tính từ lúc nhập kho. Số liệu là ảnh chụp tại thời điểm xuất, không phụ thuộc khoảng ngày.'],
+        }],
+      });
+    } catch (err) {
+      setExportError(excelErrorMessage(err));
+    } finally {
+      setExporting(false);
+    }
   };
 
   return (
     <>
-      {error && <div className="acc-banner">{error}</div>}
+      {(error || exportError) && <div className="acc-banner">{error || exportError}</div>}
 
       <div className="grid grid-4 section">
         <StatCard index={0} label="Đơn đang nằm trong kho" value={data ? data.totalOrders : '—'} />
@@ -38,7 +82,7 @@ export default function InventoryReport() {
           </div>
           <div className="acc-tools">
             <button className="btn" onClick={reload} disabled={loading}>{loading ? 'Đang tải...' : 'Làm mới'}</button>
-            <button className="btn" disabled={!data} onClick={exportCsv}>Xuất file Excel</button>
+            <button className="btn" disabled={!data || exporting} onClick={exportExcel}>{exporting ? 'Đang xuất...' : 'Xuất file Excel'}</button>
           </div>
         </div>
 

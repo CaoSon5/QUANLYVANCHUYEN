@@ -52,6 +52,8 @@ builder.Services.AddScoped<IBundleRepository, BundleRepository>();
 builder.Services.AddScoped<IBundleService, BundleService>();
 builder.Services.AddScoped<IAddressRepository, AddressRepository>();
 builder.Services.AddScoped<IAddressService, AddressService>();
+builder.Services.AddScoped<ILocationRepository, LocationRepository>();
+builder.Services.AddScoped<ILocationService, LocationService>();
 // ----- Controllers: lỗi validate trả về { message } -----
 builder.Services.AddControllers().ConfigureApiBehaviorOptions(options =>
 {

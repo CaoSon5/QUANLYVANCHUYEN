@@ -1,7 +1,8 @@
 // Đặt vào: D:\spreeexpress_supabase\spreeexpress\frontend\src\pages\Reports\
+import { useState } from 'react';
 import StatCard from '../../components/common/StatCard';
 import { reportApi } from '../../api/reportApi';
-import { downloadCsv } from '../../utils/csv';
+import { downloadReportExcel, excelErrorMessage } from '../../utils/excel';
 import { formatDateOnly, formatShortMoney, formatVnd } from '../../utils/format';
 import useReport from './useReport';
 import '../Accounts/accounts.css';
@@ -17,17 +18,52 @@ export default function ShipperReport({ range }) {
     [range.from, range.to],
   );
 
-  const exportCsv = () => {
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
+
+  const exportExcel = async () => {
     if (!data) return;
-    downloadCsv(`bao-cao-shipper-${data.from}-${data.to}.csv`, [
-      ['Shipper', 'Số điện thoại', 'Kho', 'Đơn đã lấy', 'Giao thành công', 'Giao thất bại', 'Tỉ lệ thành công (%)', 'COD đã thu (đ)', 'Giờ giao trung bình'],
-      ...data.shippers.map((s) => [s.fullName, s.phone, s.warehouseCode ?? '', s.pickups, s.delivered, s.failed, s.successRate ?? '', s.codCollected, s.averageDeliveryHours ?? '']),
-    ]);
+    setExporting(true);
+    setExportError('');
+    try {
+      await downloadReportExcel(`bao-cao-shipper-${data.from}-${data.to}.xlsx`, {
+        title: 'BÁO CÁO HIỆU SUẤT SHIPPER',
+        subtitle: `Từ ${formatDateOnly(data.from)} đến ${formatDateOnly(data.to)}, xếp theo số đơn giao thành công`,
+        sheets: [{
+          name: 'Hiệu suất shipper',
+          columns: [
+            { header: 'Shipper', key: 'name', width: 26 },
+            { header: 'Số điện thoại', key: 'phone', width: 16 },
+            { header: 'Kho', key: 'warehouse', width: 12 },
+            { header: 'Đơn đã lấy', key: 'pickups', width: 14, format: 'int' },
+            { header: 'Giao thành công', key: 'delivered', width: 16, format: 'int' },
+            { header: 'Giao thất bại', key: 'failed', width: 14, format: 'int' },
+            { header: 'Tỉ lệ thành công', key: 'rate', width: 16, format: 'percent' },
+            { header: 'COD đã thu', key: 'cod', width: 20, format: 'money' },
+            { header: 'Giờ giao trung bình', key: 'hours', width: 20, format: 'decimal' },
+          ],
+          rows: data.shippers.map((s) => ({
+            name: s.isActive ? s.fullName : `${s.fullName} (đã khóa)`,
+            phone: s.phone, warehouse: s.warehouseCode ?? '', pickups: s.pickups, delivered: s.delivered,
+            failed: s.failed, rate: s.successRate ?? '', cod: s.codCollected, hours: s.averageDeliveryHours ?? '',
+          })),
+          total: data.shippers.length > 0 ? {
+            name: 'Tổng cộng', pickups: data.totalPickups, delivered: data.totalDelivered,
+            failed: data.totalFailed, cod: data.totalCod,
+          } : null,
+          notes: ['Số liệu đếm theo từng lần thao tác của shipper trong lịch sử đơn. Giờ giao trung bình tính từ lúc kho xuất hàng đến lúc giao thành công.'],
+        }],
+      });
+    } catch (err) {
+      setExportError(excelErrorMessage(err));
+    } finally {
+      setExporting(false);
+    }
   };
 
   return (
     <>
-      {error && <div className="acc-banner">{error}</div>}
+      {(error || exportError) && <div className="acc-banner">{error || exportError}</div>}
 
       <div className="grid grid-4 section">
         <StatCard index={0} label="Đơn đã lấy hàng" value={data ? data.totalPickups : '—'} />
@@ -44,7 +80,7 @@ export default function ShipperReport({ range }) {
               {data ? `Từ ${formatDateOnly(data.from)} đến ${formatDateOnly(data.to)}, xếp theo số đơn giao thành công` : 'Đang tải...'}
             </div>
           </div>
-          <button className="btn" disabled={!data} onClick={exportCsv}>Xuất file Excel</button>
+          <button className="btn" disabled={!data || exporting} onClick={exportExcel}>{exporting ? 'Đang xuất...' : 'Xuất file Excel'}</button>
         </div>
 
         <div className="acc-scroll">

@@ -26,6 +26,7 @@ export const ROLES = {
       { slug: 'trips', label: 'Chuyến vận chuyển', icon: Truck },
       { slug: 'warehouses', label: 'Kho & bưu cục', icon: Archive, section: 'THIẾT LẬP HỆ THỐNG' },
       { slug: 'accounts', label: 'Tài khoản & phân quyền', icon: Settings },
+      { slug: 'shipper-map', label: 'Bản đồ shipper', icon: MapPin },
     ],
     dashboard: {
       title: 'Tổng quan hệ thống',
@@ -48,6 +49,7 @@ export const ROLES = {
       { slug: 'dispatch', label: 'Điều phối tài xế', icon: Truck },
       { slug: 'tracking', label: 'Theo dõi hành trình', icon: MapPin },
       { slug: 'delay-alerts', label: 'Cảnh báo chậm nhận', icon: Clock },
+      { slug: 'shipper-map', label: 'Bản đồ shipper', icon: MapPin },
     ],
     dashboard: {
       title: 'Trung tâm điều phối',
@@ -119,6 +121,7 @@ export const ROLES = {
       { slug: 'delivering', label: 'Đang giao hàng', icon: Truck },
       { slug: 'cod', label: 'Ghi nhận COD', icon: Wallet },
       { slug: 'history', label: 'Lịch sử giao hàng', icon: Clock },
+      { slug: 'share-location', label: 'Chia sẻ vị trí', icon: MapPin },
     ],
     dashboard: {
       title: 'Xin chào!', greeting: true,

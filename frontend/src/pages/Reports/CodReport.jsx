@@ -1,7 +1,8 @@
 // Đặt vào: D:\spreeexpress_supabase\spreeexpress\frontend\src\pages\Reports\
+import { useState } from 'react';
 import StatCard from '../../components/common/StatCard';
 import { reportApi } from '../../api/reportApi';
-import { downloadCsv } from '../../utils/csv';
+import { downloadReportExcel, excelErrorMessage } from '../../utils/excel';
 import { formatDateOnly, formatDateTime, formatShortMoney, formatVnd } from '../../utils/format';
 import useReport from './useReport';
 import '../Accounts/accounts.css';
@@ -14,26 +15,68 @@ export default function CodReport({ range }) {
     [range.from, range.to],
   );
 
-  const exportCsv = () => {
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState('');
+
+  const exportExcel = async () => {
     if (!data) return;
-    downloadCsv(`bao-cao-cod-${data.from}-${data.to}.csv`, [
-      ['Chỉ tiêu', 'Giá trị (đ)', 'Ghi chú'],
-      ['COD shipper đã thu', data.codCollected, `${data.codOrders} đơn, trong kỳ`],
-      ['Kế toán đã nhận từ shipper', data.confirmedReceived, 'trong kỳ'],
-      ['Chênh lệch khi nộp', data.netDifference, `${data.shortRemittances} phiếu thiếu tiền, trong kỳ`],
-      ['Đã chuyển cho người bán', data.paidOut, `${data.paidSettlements} bảng, trong kỳ`],
-      ['Shipper chưa nộp', data.held, 'tại thời điểm xem'],
-      ['Đã nộp, chờ kế toán xác nhận', data.pendingRemittanceAmount, `${data.pendingRemittances} phiếu, tại thời điểm xem`],
-      ['Chờ chuyển cho người bán', data.pendingPayout, `${data.pendingSettlements} bảng, tại thời điểm xem`],
-      [],
-      ['Shipper đang giữ tiền', 'Số đơn', 'Số tiền (đ)'],
-      ...data.holdings.map((h) => [h.shipperName, h.orderCount, h.amount]),
-    ]);
+    setExporting(true);
+    setExportError('');
+    try {
+      await downloadReportExcel(`bao-cao-cod-${data.from}-${data.to}.xlsx`, {
+        title: 'BÁO CÁO ĐỐI SOÁT COD',
+        subtitle: `Kỳ báo cáo: ${formatDateOnly(data.from)} đến ${formatDateOnly(data.to)}`,
+        sheets: [
+          {
+            name: 'Tổng quan',
+            columns: [
+              { header: 'Chỉ tiêu', key: 'label', width: 40 },
+              { header: 'Giá trị', key: 'value', width: 20, format: 'money' },
+              { header: 'Ghi chú', key: 'note', width: 46, wrap: true },
+            ],
+            rows: [
+              { label: 'COD shipper đã thu', value: data.codCollected, note: `${data.codOrders} đơn, trong kỳ` },
+              { label: 'Kế toán đã nhận từ shipper', value: data.confirmedReceived, note: 'trong kỳ' },
+              { label: 'Chênh lệch khi nộp (âm = thiếu)', value: data.netDifference, note: `${data.shortRemittances} phiếu thiếu tiền, trong kỳ` },
+              { label: 'Đã chuyển cho người bán', value: data.paidOut, note: `${data.paidSettlements} bảng, trong kỳ` },
+              { label: 'Shipper chưa nộp', value: data.held, note: 'tại thời điểm xuất' },
+              { label: 'Đã nộp, chờ kế toán xác nhận', value: data.pendingRemittanceAmount, note: `${data.pendingRemittances} phiếu, tại thời điểm xuất` },
+              { label: 'Chờ chuyển cho người bán', value: data.pendingPayout, note: `${data.pendingSettlements} bảng, tại thời điểm xuất` },
+            ],
+          },
+          {
+            name: 'Shipper đang giữ tiền',
+            title: 'SHIPPER ĐANG GIỮ TIỀN COD',
+            columns: [
+              { header: 'Shipper', key: 'name', width: 28 },
+              { header: 'Số điện thoại', key: 'phone', width: 16 },
+              { header: 'Số đơn chưa nộp', key: 'orders', width: 18, format: 'int' },
+              { header: 'Số tiền đang giữ', key: 'amount', width: 22, format: 'money' },
+              { header: 'Đơn cũ nhất giao lúc', key: 'oldest', width: 22 },
+            ],
+            rows: data.holdings.map((h) => ({
+              name: h.shipperName, phone: h.shipperPhone, orders: h.orderCount, amount: h.amount,
+              oldest: h.oldestDeliveredAt ? formatDateTime(h.oldestDeliveredAt) : '',
+            })),
+            total: data.holdings.length > 0 ? {
+              name: 'Tổng cộng',
+              orders: data.holdings.reduce((a, h) => a + h.orderCount, 0),
+              amount: data.holdings.reduce((a, h) => a + h.amount, 0),
+            } : null,
+            notes: ['Chênh lệch khi nộp = tổng (thực nhận − khai nộp) của các phiếu được kế toán xác nhận trong kỳ; số âm nghĩa là shipper nộp thiếu.'],
+          },
+        ],
+      });
+    } catch (err) {
+      setExportError(excelErrorMessage(err));
+    } finally {
+      setExporting(false);
+    }
   };
 
   return (
     <>
-      {error && <div className="acc-banner">{error}</div>}
+      {(error || exportError) && <div className="acc-banner">{error || exportError}</div>}
 
       <div className="sub-title">Trong kỳ đã chọn{data ? ` (${formatDateOnly(data.from)} đến ${formatDateOnly(data.to)})` : ''}</div>
       <div className="grid grid-4" style={{ marginTop: 12 }}>
@@ -57,7 +100,7 @@ export default function CodReport({ range }) {
             <div className="card-title">Shipper đang giữ tiền COD</div>
             <div className="card-sub">Tiền đã thu từ khách nhưng chưa nộp về công ty</div>
           </div>
-          <button className="btn" disabled={!data} onClick={exportCsv}>Xuất file Excel</button>
+          <button className="btn" disabled={!data || exporting} onClick={exportExcel}>{exporting ? 'Đang xuất...' : 'Xuất file Excel'}</button>
         </div>
 
         <div className="acc-scroll">

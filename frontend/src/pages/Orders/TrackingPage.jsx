@@ -6,6 +6,7 @@ import { orderApi } from '../../api/orderApi';
 import { getErrorMessage } from '../../api/authApi';
 import OrderDetailView from './OrderDetailView';
 import OrderStatusPill from './OrderStatusPill';
+import OrderLiveMap from '../Tracking/OrderLiveMap';
 import '../Accounts/accounts.css';
 import './orders.css';
 
@@ -63,6 +64,7 @@ export default function TrackingPage() {
               <OrderStatusPill status={order.status} />
             </div>
           </div>
+          <OrderLiveMap order={order} />
           <OrderDetailView order={order} />
         </>
       )}
